@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, user-scalable=no">
+<title>Amerigo's Cinema</title>
+<link rel="stylesheet" href="css/app.css">
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+</head>
+<body>
+<object id="avplayer" type="application/avplayer"></object>
+<video id="html-video" playsinline></video>
+<div id="app">
+  <header id="header">
+    <div class="logo" id="logo"></div>
+    <nav id="tabs"></nav>
+    <div id="clock"></div>
+  </header>
+  <main id="screen"></main>
+  <div id="player-ui" class="hidden"></div>
+  <div id="layer"></div>
+  <div id="toast"></div>
+</div>
+<script src="js/core.js"></script>
+<script src="js/player.js"></script>
+<script src="js/desktop.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

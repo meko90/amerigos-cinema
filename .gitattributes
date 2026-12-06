@@ -1,0 +1,3 @@
+# I file vengono salvati esattamente come sono (nessuna conversione dei fine riga),
+# così le impronte SHA-256 di MANIFEST.sha256 restano verificabili dopo il clone.
+* -text

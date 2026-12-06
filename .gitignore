@@ -1,0 +1,15 @@
+# Dati locali del server (libreria, posizioni, chiavi dei dispositivi, log, cache)
+server/data/
+server/config.json
+# Binari: si scaricano/compilano al primo avvio (start.bat)
+server/bin/*.exe
+server/bin/*.LICENSE*
+server/bin/*.txt
+# Impostazioni personali della TV (IP, MAC)
+tv.json
+# Pacchetti generati
+*.wgt
+# Varie
+node_modules/
+.DS_Store
+Thumbs.db

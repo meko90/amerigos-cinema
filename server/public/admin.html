@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Amerigo's Cinema — Server</title>
+<link rel="icon" href="/admin/favicon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0a0c10; --panel:#151922; --line:#262c38; --text:#eef1f6; --muted:#8d95a8; --accent:#e3263a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:18px 32px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:22px; margin:0; font-weight:300; } header h1 b { color:var(--accent); font-weight:800; }
+  .mark { width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg,#ffb02e,#ff6b3d); }
+  main { max-width:1100px; margin:0 auto; padding:24px 32px 60px; display:grid; gap:20px; grid-template-columns: 1fr 1fr; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 22px; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { font-size:13px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin:0 0 14px; font-weight:600; }
+  .stat { display:flex; gap:28px; flex-wrap:wrap; }
+  .stat div b { display:block; font-size:28px; font-weight:700; }
+  .stat div span { color:var(--muted); font-size:13px; }
+  .url { font-family: Consolas, monospace; background:#0e1117; padding:3px 8px; border-radius:6px; color:var(--accent); }
+  button { background:#262c38; color:var(--text); border:0; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button:hover { background:#323a4a; }
+  button.primary { background:var(--accent); color:#fff; font-weight:600; }
+  button.danger { background:transparent; color:#ff7a6b; padding:4px 8px; }
+  input, select { background:#0e1117; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; width:100%; }
+  label { display:block; color:var(--muted); font-size:13px; margin:12px 0 4px; }
+  .lib { border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; }
+  .lib-head { display:flex; gap:10px; align-items:center; }
+  .lib-head input { flex:1; } .lib-head select { width:150px; }
+  .path { display:flex; align-items:center; gap:8px; padding:6px 10px; background:#0e1117; border-radius:8px; margin-top:8px; font-family:Consolas, monospace; font-size:13px; }
+  .path span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row { display:flex; gap:10px; align-items:center; margin-top:14px; }
+  .muted { color:var(--muted); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  #picker { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; }
+  #picker .box { width:620px; max-height:80vh; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; display:flex; flex-direction:column; }
+  #picker .list { overflow:auto; flex:1; margin:12px 0; border:1px solid var(--line); border-radius:8px; }
+  #picker .item { padding:8px 12px; cursor:pointer; border-bottom:1px solid var(--line); }
+  #picker .item:hover { background:#1f2430; }
+  .dev { display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; }
+  .dev b { flex:1; } .dev .code { font-size:26px; font-weight:800; letter-spacing:4px; color:var(--accent); }
+  .dev.pending { border-color:var(--accent); background:rgba(227,38,58,.08); }
+  #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#262c38; padding:10px 20px; border-radius:20px; opacity:0; transition:opacity .2s; }
+  #toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<header><img src="/admin/favicon.png" width="34" height="34" alt=""><h1>Amerigo's <b>Cinema</b> · Server</h1><span class="muted" id="ver"></span></header>
+<main>
+  <section class="wide">
+    <h2>Stato</h2>
+    <div class="stat">
+      <div><b id="s-movies">–</b><span>Film</span></div>
+      <div><b id="s-shows">–</b><span>Serie TV</span></div>
+      <div><b id="s-eps">–</b><span>Episodi</span></div>
+      <div><b id="s-desk">–</b><span>Desktop live</span></div>
+      <div><b id="s-enc">–</b><span>Encoder</span></div>
+    </div>
+    <p id="s-scan" class="muted"></p>
+    <p>Indirizzo da inserire sulla TV: <span id="s-addr"></span></p>
+    <p class="muted">Prova l'app dal browser: <a id="s-app" style="color:var(--accent)" target="_blank"></a> (frecce, Invio, Esc)</p>
+    <div class="row"><button class="primary" onclick="rescan()">Aggiorna libreria</button></div>
+  </section>
+
+  <section class="wide" id="sec-devices">
+    <h2>Dispositivi collegati</h2>
+    <div id="pending"></div>
+    <div id="devices"></div>
+    <p class="muted">Solo i dispositivi autorizzati qui possono vedere film, serie e il desktop del PC. Se un dispositivo chiede l'accesso, controlla che il codice sia quello mostrato sulla TV prima di autorizzarlo.</p>
+  </section>
+
+  <section class="wide">
+    <h2>Librerie</h2>
+    <div id="libs"></div>
+    <div class="row">
+      <button onclick="addLib('movies')">+ Libreria film</button>
+      <button onclick="addLib('shows')">+ Libreria serie TV</button>
+      <span style="flex:1"></span>
+      <button class="primary" onclick="save()">Salva e scansiona</button>
+    </div>
+    <p class="muted">Serie TV: una cartella per serie, con file tipo <code>Nome.Serie.S01E02.mkv</code> (anche in sottocartelle "Stagione 1"). Film: un file per film, meglio se nel formato <code>Titolo (Anno)</code>.</p>
+  </section>
+
+  <section>
+    <h2>Metadati</h2>
+    <label>Chiave API TMDB (facoltativa: copertine, trame, voti)</label>
+    <input id="tmdb" placeholder="Incolla la chiave API v3 o il token v4">
+    <label>Lingua dei metadati</label>
+    <input id="lang" placeholder="it-IT">
+    <label>Lingue audio preferite (in ordine)</label>
+    <input id="paudio" placeholder="ita, eng">
+    <p class="muted">Senza chiave TMDB vengono usate le immagini nelle cartelle (poster.jpg, fanart.jpg) o un fotogramma del video.</p>
+  </section>
+
+  <section>
+    <h2>Desktop live</h2>
+    <div class="grid2">
+      <div><label>Monitor</label><input id="d-mon" type="number" min="0"></div>
+      <div><label>FPS</label><input id="d-fps" type="number" min="15" max="60"></div>
+      <div><label>Bitrate</label><input id="d-br" placeholder="12M"></div>
+      <div><label>Encoder</label><select id="d-enc"><option value="h264_nvenc">NVIDIA NVENC</option><option value="libx264">CPU (x264)</option></select></div>
+    </div>
+    <label><input type="checkbox" id="d-audio" style="width:auto"> Trasmetti anche l'audio del PC</label>
+    <p class="muted">Sulla TV puoi cambiare la qualità con il tasto ▲ durante la trasmissione.</p>
+  </section>
+</main>
+
+<div id="picker"><div class="box">
+  <b id="pk-path">Scegli una cartella</b>
+  <div class="list" id="pk-list"></div>
+  <div class="row" style="margin:0"><button onclick="pickUp()">⬆ Su</button><span style="flex:1"></span><button onclick="closePicker()">Annulla</button><button class="primary" onclick="pickThis()">Usa questa cartella</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+let cfg = null, pickCb = null, pickPath = '';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500); }
+async function api(p, body) {
+  const r = await fetch(p, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  return r.json();
+}
+async function status() {
+  const s = await api('/api/status');
+  $('#ver').textContent = 'v' + s.version;
+  $('#s-movies').textContent = s.movies; $('#s-shows').textContent = s.shows; $('#s-eps').textContent = s.episodes;
+  $('#s-desk').textContent = s.desktop.active ? 'In onda (' + s.desktop.clients + ')' : 'Spento';
+  $('#s-enc').textContent = s.encoders.h264 === 'h264_nvenc' ? 'NVENC' : 'CPU';
+  $('#s-scan').textContent = s.scanning ? '⏳ ' + (s.progress || 'Scansione in corso…') : (s.lastScan ? 'Ultima scansione: ' + new Date(s.lastScan).toLocaleTimeString() : '');
+  $('#s-addr').innerHTML = s.addresses.map(a => '<span class="url">' + a + ':' + s.port + '</span>').join(' ');
+  const appUrl = 'http://' + (s.addresses[0] || 'localhost') + ':' + s.port + '/app/';
+  $('#s-app').textContent = appUrl; $('#s-app').href = appUrl;
+}
+function renderLibs() {
+  $('#libs').innerHTML = cfg.libraries.map((l, i) => `
+    <div class="lib">
+      <div class="lib-head">
+        <input value="${esc(l.name)}" oninput="cfg.libraries[${i}].name=this.value">
+        <select onchange="cfg.libraries[${i}].type=this.value">
+          <option value="movies" ${l.type === 'movies' ? 'selected' : ''}>Film</option>
+          <option value="shows" ${l.type === 'shows' ? 'selected' : ''}>Serie TV</option>
+        </select>
+        <button onclick="openPicker(p=>{cfg.libraries[${i}].paths.push(p);renderLibs();})">+ Cartella</button>
+        <button class="danger" onclick="if(confirm('Rimuovere la libreria?')){cfg.libraries.splice(${i},1);renderLibs();}">Rimuovi</button>
+      </div>
+      ${(l.paths || []).map((p, j) => `<div class="path"><span>${esc(p)}</span><button class="danger" onclick="cfg.libraries[${i}].paths.splice(${j},1);renderLibs()">✕</button></div>`).join('') || '<p class="muted" style="margin:8px 0 0">Nessuna cartella.</p>'}
+    </div>`).join('');
+}
+function addLib(type) { cfg.libraries.push({ name: type === 'movies' ? 'Film' : 'Serie TV', type, paths: [] }); renderLibs(); }
+async function load() {
+  cfg = await api('/api/config');
+  renderLibs();
+  $('#tmdb').value = cfg.tmdbApiKey || ''; $('#lang').value = cfg.language || '';
+  $('#paudio').value = (cfg.preferredAudio || []).join(', ');
+  $('#d-mon').value = cfg.desktop.monitor; $('#d-fps').value = cfg.desktop.fps; $('#d-br').value = cfg.desktop.bitrate;
+  $('#d-enc').value = cfg.desktop.encoder; $('#d-audio').checked = !!cfg.desktop.audio;
+}
+async function save() {
+  cfg.tmdbApiKey = $('#tmdb').value.trim(); cfg.language = $('#lang').value.trim() || 'it-IT';
+  cfg.preferredAudio = $('#paudio').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  cfg.desktop = Object.assign(cfg.desktop, { monitor: +$('#d-mon').value || 0, fps: +$('#d-fps').value || 60, bitrate: $('#d-br').value.trim() || '12M', encoder: $('#d-enc').value, audio: $('#d-audio').checked });
+  cfg = await api('/api/config', cfg);
+  toast('Salvato. Scansione avviata.');
+  status();
+}
+async function rescan() { await api('/api/rescan', {}); toast('Scansione avviata'); status(); }
+async function browse(p) {
+  const r = await api('/api/browse?path=' + encodeURIComponent(p || ''));
+  pickPath = r.path;
+  $('#pk-path').textContent = r.path || 'Unità';
+  $('#pk-list').innerHTML = r.dirs.map(d => `<div class="item" data-p="${esc(d.path)}">📁 ${esc(d.name)}</div>`).join('') || '<p class="muted" style="padding:10px">Nessuna sottocartella</p>';
+  $('#pk-list').querySelectorAll('.item').forEach(el => el.onclick = () => browse(el.dataset.p));
+  $('#pk-list').dataset.parent = r.parent || '';
+}
+function openPicker(cb) { pickCb = cb; $('#picker').style.display = 'flex'; browse(''); }
+function closePicker() { $('#picker').style.display = 'none'; }
+function pickUp() { browse(pickPath ? $('#pk-list').dataset.parent : ''); }
+function pickThis() { if (!pickPath) return toast('Scegli una cartella'); closePicker(); pickCb(pickPath); }
+load(); status(); setInterval(status, 3000);
+const fmtAgo = t => { if (!t) return 'mai'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'adesso' : m < 60 ? m + ' min fa' : m < 1440 ? Math.round(m / 60) + ' ore fa' : Math.round(m / 1440) + ' giorni fa'; };
+let lastPending = 0;
+async function devicesRefresh() {
+  const [pend, devs] = await Promise.all([api('/api/pair/pending'), api('/api/devices')]);
+  $('#pending').innerHTML = pend.map(p => `<div class="dev pending"><span class="code">${esc(p.code)}</span><b>${esc(p.name)} chiede l'accesso<br><span class="muted">${esc(p.ip)}</span></b>
+    <button class="primary" onclick="pairAct('approve','${p.id}')">Autorizza</button><button onclick="pairAct('deny','${p.id}')">Rifiuta</button></div>`).join('');
+  $('#devices').innerHTML = devs.length ? devs.map(d => `<div class="dev"><b>${esc(d.name)}<br><span class="muted">${esc(d.ip)} · ultimo accesso ${fmtAgo(d.lastSeen)}</span></b>
+    <button class="danger" onclick="revokeDev('${d.id}','${esc(d.name)}')">Revoca accesso</button></div>`).join('') : '<p class="muted">Nessun dispositivo autorizzato.</p>';
+  if (pend.length > lastPending) { document.title = '(!) ' + document.title.replace(/^\(!\) /, ''); $('#sec-devices').scrollIntoView({ behavior: 'smooth' }); }
+  else if (!pend.length) document.title = document.title.replace(/^\(!\) /, '');
+  lastPending = pend.length;
+}
+async function pairAct(act, id) { await api('/api/pair/' + act, { id }); toast(act === 'approve' ? 'Dispositivo autorizzato' : 'Richiesta rifiutata'); devicesRefresh(); }
+async function revokeDev(id, name) { if (!confirm('Revocare l\'accesso a ' + name + '? Dovrà essere autorizzato di nuovo.')) return; await api('/api/devices/revoke', { id }); toast('Accesso revocato'); devicesRefresh(); }
+devicesRefresh(); setInterval(devicesRefresh, 2500);
+
+</script>
+</body>
+</html>
