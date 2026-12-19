@@ -15,7 +15,7 @@ const { spawn } = require('child_process');
 const ws = require('./lib/ws');
 const { log } = util;
 
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const progress = new util.JsonStore('progress.json', {});
 const clientBw = {}; // ultima velocità misurata da ciascuna TV
 const CLIENT_DIR = fs.existsSync(path.join(util.ROOT, 'client')) ? path.join(util.ROOT, 'client') : path.join(util.ROOT, '..', 'tizen');

@@ -7,7 +7,7 @@
 
 ## 0. Absolute rules
 
-1. **Do not modify, improve, refactor, reformat, translate, rename or "fix" anything.** Not code, not comments, not UI strings (they are intentionally in Italian), not file names, not line endings, not version numbers (`1.4.0`).
+1. **Do not modify, improve, refactor, reformat, translate, rename or "fix" anything.** Not code, not comments, not UI strings (they are intentionally in Italian), not file names, not line endings, not version numbers (`1.4.1`).
 2. **The files in this repository are the single source of truth.** This document explains them; it does not replace them. If anything here seems to contradict a file, the file wins.
 3. **Success = every file matches `MANIFEST.sha256`.** A rebuild that "works" but differs by one byte is a failure.
 4. Several odd-looking choices are deliberate workarounds for real hardware/firmware bugs (see [§6](#6-deliberate-quirks--do-not-fix)). Keep them.
@@ -86,7 +86,7 @@ Then run the verification above. Repeat until there are zero differences.
 | `server/tools/audiocap.cs` | WASAPI loopback capture → raw PCM on stdout, pads silence, prints `FORMAT <fmt> <rate> <ch>` on stderr |
 | `server/tools/get-ffmpeg.ps1` | Downloads gyan.dev essentials build into `server/bin/` |
 | **TV app (Tizen web app)** | |
-| `tizen/config.xml` | Package `StrmBoxTV1`, app id `StrmBoxTV1.StreamBox`, version 1.4.0, `required_version="3.0"`, privileges internet / tv.inputdevice / network.public |
+| `tizen/config.xml` | Package `StrmBoxTV1`, app id `StrmBoxTV1.StreamBox`, version 1.4.1, `required_version="3.0"`, privileges internet / tv.inputdevice / network.public |
 | `tizen/index.html` | Shell: AVPlay `<object>`, `<video>`, header, screen, player UI, layer, toast; loads `$WEBAPIS/webapis/webapis.js` |
 | `tizen/css/app.css` | 1920×1080 10-foot UI (Netflix-like, crimson/gold), only transform/opacity animations |
 | `tizen/js/core.js` | Utilities, `Api` (XHR, X-Token header, `withKey` for media URLs, remote log, bandwidth test), keys, manual lazy image loader, spatial navigation with transform-based scrolling, logo SVG |
@@ -127,7 +127,7 @@ Token = header `X-Token` or query `k`. Missing/invalid → `401 {"error":"auth"}
 - The re-encode keeps PQ/BT.2020 tags but loses mastering-display, MaxCLL/MaxFALL and HDR10+ metadata.
 - Unsupported audio → E-AC-3 (768 kbps 5.1). Audio track choice: preferred languages (`ita, it, eng, en`), best score, commentary excluded.
 - Modes: `direct` (file as-is), `remux` (video copy), `transcode`. TV streams use Matroska `-live 1`; on AVPlay error the client retries once with MPEG-TS.
-- Quality never changes automatically: 2 rebuffers within 4 min, or one > 5 s → a toast suggests the light version (▲ menu). The choice lasts for the current title and the next episodes.
+- Quality never changes automatically: 2 rebuffers within 4 min, or one > 5 s, or playback time not advancing within 12 s after a start/seek → a toast suggests the light version (▲ menu). The choice lasts for the current title and the next episodes.
 
 ### Desktop live (`desktop.js`)
 - Video: `ddagrab` → `h264_nvenc` (p3, ll/ull, CBR, GOP = fps). Audio: `audiocap.exe` → AAC 192 k.
@@ -165,7 +165,7 @@ Token = header `X-Token` or query `k`. Missing/invalid → `401 {"error":"auth"}
 ## 7. Build, run and verify (functional)
 
 1. `server\start.bat` → downloads ffmpeg, compiles audiocap, starts the server. Log shows `Encoder: H.264 h264_nvenc, HEVC 10 bit hevc_nvenc, decodifica GPU sì` on an NVIDIA PC.
-2. `curl http://<PC-IP>:8484/api/ping` → `"version":"1.4.0","auth":true`.
+2. `curl http://<PC-IP>:8484/api/ping` → `"version":"1.4.1","auth":true`.
 3. From another machine: `curl http://<PC-IP>:8484/api/library` → **401**; `/admin` → **403**.
 4. Pairing: `POST /api/pair/start` → approve in `http://localhost:8484/admin` → `GET /api/pair/status?id=` returns the token once; `GET /api/library` with `X-Token` → 200; after revoke → 401.
 5. `copy tv.example.json tv.json`, fill in, then `installa-tv.ps1` → `Tizen application is successfully installed`.

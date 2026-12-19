@@ -1,4 +1,4 @@
-var APP_VERSION = '1.4.0';
+var APP_VERSION = '1.4.1';
 /* Amerigo's Cinema - nucleo: utilità, API, tasti, navigazione spaziale */
 'use strict';
 var IS_TIZEN = typeof window.tizen !== 'undefined';

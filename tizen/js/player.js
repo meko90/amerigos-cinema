@@ -188,6 +188,7 @@ var Player = {
     Player.pos = sec;
     Player.paused = false;
     Player.openedAt = Date.now();
+    Player.watchStart(sec);
     Player.showSpinner(true);
     Player.render();
     Player.backend.open(url, direct ? sec : 0, info, {
@@ -219,6 +220,7 @@ var Player = {
   onTime: function (t) {
     if (!Player.active) return;
     Player.pos = t;
+    Player.checkStarted(t);
     Player.renderSubs();
     if (!Player.osd.classList.contains('off')) Player.renderBar();
     // copia locale continua della posizione (se la TV si spegne all'improvviso)
@@ -379,6 +381,7 @@ var Player = {
     Player.cueIdx = 0;
     if (t < (Player.nextAt() || 1e9) - 5) { Player.hideNextUp(); Player.nextDismissed = false; }
     if (Player.info.mode === 'direct') {
+      Player.watchStart(t);
       Player.showSpinner(true);
       Player.backend.seek(t, function () { Player.showSpinner(false); });
       if (Player.paused) { Player.backend.play(); Player.paused = false; Player.centerEl.classList.add('hidden'); }
@@ -454,6 +457,26 @@ var Player = {
       Api.log('Buffering di ' + secs.toFixed(1) + ' s a ' + fmtTime(Player.pos) + ' (' + (Player.item.title || '') + ', modo ' + Player.info.mode + ')');
       if (Player.rebuffers.length >= 2) Player.hintLight();
     }
+  },
+  // Dopo un avvio o un salto onBuffering non basta (i primi secondi di caricamento sono normali):
+  // si controlla che il tempo del film avanzi davvero, e si annota nel registro quanto ci ha messo.
+  watchStart: function (sec) {
+    clearTimeout(Player.startTimer);
+    Player.starting = { pos: sec, at: Date.now() };
+    Player.startTimer = setTimeout(function () {
+      if (!Player.active || !Player.starting || Player.paused) return;
+      Api.log('Fermo da 12 s a ' + fmtTime(sec) + ' (' + (Player.item.title || '') + ', modo ' + Player.info.mode + ')');
+      Player.hintLight();
+    }, 12000);
+  },
+  checkStarted: function (t) {
+    var s = Player.starting;
+    if (!s) return;
+    var secs = (Date.now() - s.at) / 1000, adv = t - s.pos;
+    if (adv < 0.5 || adv > secs + 3) return; // non ancora partito, o tempo di prima del salto
+    Player.starting = null;
+    clearTimeout(Player.startTimer);
+    Api.log('Partito dopo ' + secs.toFixed(1) + ' s da ' + fmtTime(s.pos) + ' (' + (Player.item.title || '') + ', modo ' + Player.info.mode + ')');
   },
   hintLight: function () {
     if (Player.lightHinted || Player.quality === 'light' || !(Player.info.lightMbps > 0)) return;
@@ -542,7 +565,8 @@ var Player = {
     Player.close();
   },
   teardown: function () {
-    clearInterval(Player.saveTimer); clearTimeout(Player.osdTimer); clearTimeout(Player.seekTimer); clearInterval(Player.nextTimer); clearTimeout(Player.badgeTimer); clearTimeout(Player.bufTimer);
+    clearInterval(Player.saveTimer); clearTimeout(Player.osdTimer); clearTimeout(Player.seekTimer); clearInterval(Player.nextTimer); clearTimeout(Player.badgeTimer); clearTimeout(Player.bufTimer); clearTimeout(Player.startTimer);
+    Player.starting = null;
     if (Player.backend) Player.backend.stop();
     Player.backend = null;
     Player.cues = null;
