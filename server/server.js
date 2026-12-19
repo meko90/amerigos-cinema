@@ -15,7 +15,7 @@ const { spawn } = require('child_process');
 const ws = require('./lib/ws');
 const { log } = util;
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.1';
 const progress = new util.JsonStore('progress.json', {});
 const clientBw = {}; // ultima velocità misurata da ciascuna TV
 const CLIENT_DIR = fs.existsSync(path.join(util.ROOT, 'client')) ? path.join(util.ROOT, 'client') : path.join(util.ROOT, '..', 'tizen');
@@ -214,7 +214,7 @@ const server = http.createServer(async (req, res) => {
       if (!it || !it._file) return sendJson(req, res, { error: 'Non trovato' }, 404);
       const ip = req.socket.remoteAddress;
       const bw = parseFloat(q.bw) || (clientBw[ip] && clientBw[ip].mbps) || 0;
-      const d = stream.decide(it, q.client === 'tizen' ? 'tizen' : 'browser', { audio: q.audio, bw, maxKbps: q.maxKbps });
+      const d = stream.decide(it, q.client === 'tizen' ? 'tizen' : 'browser', { audio: q.audio, bw, quality: q.quality });
       d.bw = bw;
       util.log('Play "' + (it.title || it.id) + '" -> ' + d.mode + (d.url.indexOf('vb=') > 0 ? ' (' + /vb=(\d+)/.exec(d.url)[1] + 'k)' : '') + ' | rete ' + (bw || '?') + ' Mbps | file ' + Math.round((d.bitrate || 0) / 1000) + ' Mbps');
       d.resume = progress.data[it.id] ? progress.data[it.id].pos : 0;

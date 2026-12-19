@@ -16,11 +16,11 @@ Un'alternativa leggera a Plex, fatta di due parti:
 ### Cosa fa
 
 - **Film e serie TV** con locandine e trame in italiano (Wikipedia / TVmaze, senza chiavi; TMDB facoltativo). Gli episodi vengono riconosciuti dai nomi dei file (`S01E02`, `1x02`) e ordinati, anche se sono nella cartella dei film.
-- **Qualità massima senza buffering**: prima di ogni visione il PC analizza il file (4K, HDR10, HDR10+, HLG, Dolby Vision, Dolby Atmos, DTS:X) e la velocità Wi-Fi della TV, poi decide:
+- **Qualità originale**: prima di ogni visione il PC analizza il file (4K, HDR10, HDR10+, HLG, Dolby Vision, Dolby Atmos, DTS:X) e la TV riceve sempre il video originale:
   - *diretto* — il file va alla TV così com'è;
   - *remux* — video originale, audio non supportato (DTS, TrueHD) convertito in Dolby Digital Plus 5.1;
-  - *ottimizzato* — se il file è troppo pesante per la Wi-Fi, la GPU NVIDIA lo ricodifica in HEVC 10 bit **mantenendo 4K e HDR**.
-  Se durante la visione la TV va in buffering, il PC passa da solo a un flusso più leggero dallo stesso punto.
+  - *versione leggera* — solo se la scegli tu (▲ durante la visione): la GPU NVIDIA ricodifica in HEVC 10 bit, in 4K HDR ma senza i metadati di luminosità.
+  La qualità non cambia mai da sola: se la rete è lenta l'app suggerisce il comando.
 - **Badge in stile Netflix** a inizio visione (4K ULTRA HD · HDR10 · DOLBY ATMOS), "Continua a guardare" al secondo, episodio successivo automatico sui titoli di coda.
 - **Desktop del PC sulla TV** a 60 fps con audio sincronizzato (cattura hardware con Desktop Duplication + NVENC).
 - **Sicurezza**: solo i dispositivi autorizzati dal PC (abbinamento con codice) possono vedere film e desktop; avviso di Windows a ogni trasmissione del desktop.
@@ -56,11 +56,11 @@ A lightweight Plex alternative in two parts:
 ### Features
 
 - **Movies and TV shows** with posters and plots (Wikipedia / TVmaze, no API key; TMDB optional). Episodes are detected from file names (`S01E02`, `1x02`) and sorted, even inside the movies folder.
-- **Best quality, no buffering**: before playback the PC analyses the file (4K, HDR10, HDR10+, HLG, Dolby Vision, Dolby Atmos, DTS:X) and the TV's Wi-Fi speed, then picks:
+- **Original quality**: before playback the PC analyses the file (4K, HDR10, HDR10+, HLG, Dolby Vision, Dolby Atmos, DTS:X) and the TV always gets the original video:
   - *direct* — the file goes to the TV untouched;
   - *remux* — original video, unsupported audio (DTS, TrueHD) converted to Dolby Digital Plus 5.1;
-  - *optimized* — if the file is too heavy for the Wi-Fi, the NVIDIA GPU re-encodes it to 10-bit HEVC **keeping 4K and HDR**.
-  If the TV starts buffering, the PC switches to a lighter stream from the same position.
+  - *light version* — only when you pick it (▲ during playback): the NVIDIA GPU re-encodes to 10-bit HEVC, 4K HDR but without the mastering/light-level metadata.
+  Quality never changes by itself: on a slow network the app only suggests the command.
 - **Netflix-style badges** at the start (4K ULTRA HD · HDR10 · DOLBY ATMOS), precise "Continue watching", automatic next episode on the end credits.
 - **PC desktop on the TV** at 60 fps with synchronized audio (Desktop Duplication + NVENC).
 - **Security**: only devices approved on the PC (pairing code) can watch movies or the desktop; Windows notification whenever the desktop is streamed.
