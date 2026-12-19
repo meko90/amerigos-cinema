@@ -1,6 +1,7 @@
 'use strict';
-// Strategia di riproduzione: il PC decide tutto prima di avviare il flusso,
-// così la TV deve solo decodificare (qualità massima, niente buffering).
+// Strategia di riproduzione: il video arriva sempre originale alla TV (HDR compreso).
+// Si converte solo ciò che la TV non sa decodificare (es. audio DTS). La versione leggera,
+// ricodificata dalla GPU, parte soltanto se la chiede l'utente (quality=light).
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -89,7 +90,14 @@ function resLabel(v) {
 }
 
 // ---------- decisione ----------
-// opts: { audio, bw (Mbps misurati verso la TV) }
+// Bitrate della versione leggera: sotto quello del file e sicuro per la rete. 0 = il file è già leggero.
+function lightKbps(probe, netMbps) {
+  const fileMbps = (probe.bitrate || 0) / 1000;
+  if (fileMbps > 0 && fileMbps < 8) return 0;
+  return Math.round(Math.max(6, Math.min(netMbps * 0.5, 45, fileMbps > 0 ? fileMbps * 0.65 : 45)) * 1000);
+}
+
+// opts: { audio, bw (Mbps misurati verso la TV), quality: 'light' = versione leggera chiesta dall'utente }
 function decide(it, client, opts) {
   opts = opts || {};
   const probe = it._probe;
@@ -107,23 +115,20 @@ function decide(it, client, opts) {
   if (!vSupported) { vAct = 'encode'; vReason = (v.codec || '?').toUpperCase() + ' non supportato'; }
   if (tv && v.dovi === 5) { vAct = 'encode'; vReason = 'Dolby Vision profilo 5 (senza base HDR10)'; }
   if (tv && v.height > 2200) { vAct = 'encode'; vReason = 'risoluzione oltre il 4K'; }
-  // banda: i picchi di un remux 4K arrivano a 1,6-1,8 volte il bitrate medio.
-  // Se la Wi-Fi della TV non regge i picchi, la GPU ricodifica a un bitrate sicuro (senza perdere 4K/HDR).
-  const fileMbps = (probe.bitrate || 0) / 1000;
-  const peakMbps = fileMbps * (fileMbps > 30 ? 1.7 : 1.4);
   const netMbps = bw > 0 ? bw : (tv ? 80 : 400); // se non è ancora stata misurata, si resta prudenti
+  const lightTarget = lightKbps(probe, netMbps);
+  const light = opts.quality === 'light' && lightTarget > 0;
   let targetKbps = 0;
-  if (fileMbps > 0 && peakMbps > netMbps * 0.85) {
-    targetKbps = Math.round(Math.max(6, Math.min(netMbps * 0.5, 45)) * 1000);
-    if (vAct === 'copy') { vAct = 'encode'; vReason = 'il file (' + fileMbps.toFixed(0) + ' Mbps, picchi ~' + peakMbps.toFixed(0) + ') supera la Wi-Fi della TV (' + netMbps.toFixed(0) + ' Mbps' + (bw > 0 ? '' : ' stimati') + ')'; }
+  if (light) {
+    targetKbps = lightTarget;
+    if (vAct === 'copy') { vAct = 'encode'; vReason = 'versione leggera scelta da te (originale: ' + ((probe.bitrate || 0) / 1000).toFixed(0) + ' Mbps)'; }
   }
   const isHdr = !!v.transfer;
   let vEnc = null, keepHdr = false;
   if (vAct === 'encode') {
     if (tv && enc.hevc) { vEnc = 'hevc'; keepHdr = isHdr; }
     else vEnc = 'h264';
-    if (!targetKbps) targetKbps = v.height > 1100 ? (tv ? 40000 : 16000) : 12000;
-    if (opts.maxKbps) targetKbps = Math.min(targetKbps, parseInt(opts.maxKbps, 10) || targetKbps);
+    if (!targetKbps) targetKbps = Math.min(v.height > 1100 ? (tv ? 40000 : 16000) : 12000, Math.round(netMbps * 500));
     if (!tv) targetKbps = Math.min(targetKbps, 16000);
   }
 
@@ -145,7 +150,7 @@ function decide(it, client, opts) {
   // --- descrizione del piano ---
   const vName = (v.codec || '').toUpperCase() + ' ' + resLabel(v) + (v.hdr ? ' ' + (v.dovi ? 'Dolby Vision ' + v.dovi : v.hdr10plus ? 'HDR10+' : v.hdr) : '');
   if (vAct === 'copy') plan.push('Video originale: ' + vName.trim());
-  else plan.push('Video ricodificato dalla GPU in ' + (vEnc === 'hevc' ? 'HEVC 10 bit' : 'H.264') + ' a ' + Math.round(targetKbps / 1000) + ' Mbps' + (keepHdr ? ' mantenendo l\'HDR' : '') + ' — ' + vReason);
+  else plan.push('Video ricodificato dalla GPU in ' + (vEnc === 'hevc' ? 'HEVC 10 bit' : 'H.264') + ' a ' + Math.round(targetKbps / 1000) + ' Mbps' + (keepHdr ? ' in HDR (senza i dati di luminosità del film)' : '') + ' — ' + vReason);
   if (a) {
     if (aAct === 'copy') plan.push('Audio originale: ' + audioLabel(a) + (a.lang ? ' (' + a.lang + ')' : ''));
     else plan.push('Audio ' + audioLabel(a) + ' convertito in ' + audioLabel(a, aOut, tv ? Math.min(6, a.channels || 2) : 2) + (tv ? ' (la TV non lo decodifica)' : ''));
@@ -162,7 +167,7 @@ function decide(it, client, opts) {
   if (isHdr && hdrOut) {
     if (v.dovi && tv) badges.push(v.dovi === 5 ? 'HDR10' : 'HDR10 · base Dolby Vision');
     else if (v.dovi) badges.push('DOLBY VISION');
-    else badges.push(v.hdr10plus ? 'HDR10+' : v.hdr);
+    else badges.push(v.hdr10plus && vAct === 'copy' ? 'HDR10+' : v.hdr); // i dati dinamici HDR10+ non sopravvivono alla ricodifica
   }
   if (a) badges.push(aAct === 'copy' ? audioLabel(a) : audioLabel(a, aOut, tv ? Math.min(6, a.channels || 2) : 2));
 
@@ -176,7 +181,7 @@ function decide(it, client, opts) {
     url = '/stream/' + it.id + '.' + (tv ? 'mkv' : 'mp4') + '?' + qs.join('&');
   }
   return {
-    id: it.id, mode, url, duration: probe.duration, audioIndex: a ? a.n : -1,
+    id: it.id, mode, quality: light ? 'light' : 'original', lightMbps: Math.round(lightTarget / 1000), url, duration: probe.duration, audioIndex: a ? a.n : -1,
     audio: probe.audio.map(x => ({ n: x.n, lang: x.lang, codec: x.codec, ch: x.channels, title: x.title, def: x.default, atmos: x.atmos, label: audioLabel(x), ok: audioDirect(x, client) })),
     subs: subtitleList(it), plan, badges, credits: it.credits || 0,
     video: { codec: v.codec, width: v.width, height: v.height, hdr: v.hdr, dovi: v.dovi || 0, fps: v.fps },

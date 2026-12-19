@@ -1,4 +1,4 @@
-var APP_VERSION = '1.3.0';
+var APP_VERSION = '1.4.0';
 /* Amerigo's Cinema - nucleo: utilità, API, tasti, navigazione spaziale */
 'use strict';
 var IS_TIZEN = typeof window.tizen !== 'undefined';
@@ -297,7 +297,7 @@ Api.log = function (msg, extra) {
   } catch (e) { }
 };
 
-// ---------- misura della banda verso il PC (per scegliere la qualità senza buffering) ----------
+// ---------- misura della banda verso il PC (per scegliere il bitrate della versione leggera) ----------
 // Si misura dal primo byte ricevuto all'ultimo, su 32 MB: è la velocità reale di un singolo flusso, come quella del film.
 Api.measureBandwidth = function (force) {
   var last = store('bw');
@@ -314,8 +314,6 @@ Api.measureBandwidth = function (force) {
       var secs = Math.max(0.05, (Date.now() - t0) / 1000);
       var bytes = mb * 1048576 - l0;
       var mbps = Math.round(bytes * 8 / 1e6 / secs);
-      // se una misura precedente era più bassa (es. dopo un buffering), non risaliamo troppo in fretta
-      if (last && last.adapted && Date.now() - last.t < 24 * 3600e3) mbps = Math.min(mbps, Math.round(last.mbps * 1.25));
       store('bw', { mbps: mbps, t: Date.now() });
       Api.log('Velocità Wi-Fi misurata: ' + mbps + ' Mbps', { bw: mbps });
       resolve(mbps);

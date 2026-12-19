@@ -176,7 +176,7 @@ La TV viene svegliata con Wake-on-LAN se il modello lo supporta in Wi-Fi; altrim
 |---|---|---|
 | Frecce | muoversi | ◀ ▶ indietro/avanti (tieni premuto per accelerare) |
 | OK | apri | pausa / conferma la posizione |
-| ▲ | — | audio e sottotitoli |
+| ▲ | — | qualità (originale / leggera), audio e sottotitoli |
 | ▼ | — | strategia di riproduzione (diretto / remux / GPU) |
 | Indietro | indietro | esci (la posizione viene salvata) |
 | ⏯ ⏩ ⏪ ⏭ | — | play/pausa, ±30 s, episodio successivo |
@@ -199,7 +199,7 @@ La TV viene svegliata con Wake-on-LAN se il modello lo supporta in Wi-Fi; altrim
 | La TV non trova il server | Il server è avviato? Firewall (passo 3)? PC e TV sulla stessa rete? Inserisci l'indirizzo a mano: *IP-del-PC:8484*. |
 | `sdb connect` fallisce | Developer mode attiva con l'IP corretto del PC? Hai riavviato la TV dopo averla attivata? La TV è accesa (non in standby)? |
 | Installazione: errore **118012** | Problema di certificato. Su TV Tizen < 7 usa il profilo `StreamBoxTizen` (predefinito); su Tizen 7+ serve il profilo Samsung (6.3). |
-| Il film si blocca / va in buffering | Il PC adatta il flusso da solo. Controlla in *Impostazioni* la velocità Wi-Fi: sotto i 60–80 Mbps i remux 4K vengono ottimizzati dalla GPU. Il registro `server\data\server.log` mostra tutto. |
+| Il film si blocca / va in buffering | Il video arriva sempre in qualità originale. Premi ▲ e scegli *Leggera*; con *Originale* torni indietro. Controlla in *Impostazioni* la velocità Wi-Fi. Il registro `server\data\server.log` mostra tutto. |
 | Nessuna locandina | Attendi la fine del download dei metadati (vedi il registro) o metti `poster.jpg` nella cartella del film. |
 | Il desktop non parte | Il PC ha una GPU NVIDIA? Altrimenti nel pannello imposta *Encoder: CPU (x264)*. |
 | La TV chiede di nuovo il codice | L'accesso è stato revocato o i dati del server sono stati cancellati: autorizzala di nuovo (passo 8). |

@@ -178,7 +178,7 @@ The TV is woken with Wake-on-LAN if the model supports it over Wi-Fi; otherwise 
 |---|---|---|
 | Arrows | move | ◀ ▶ back/forward (hold to speed up) |
 | OK | open | pause / confirm position |
-| ▲ | — | audio and subtitles |
+| ▲ | — | quality (original / light), audio and subtitles |
 | ▼ | — | playback strategy (direct / remux / GPU) |
 | Back | back | exit (position is saved) |
 | ⏯ ⏩ ⏪ ⏭ | — | play/pause, ±30 s, next episode |
@@ -201,7 +201,7 @@ The TV is woken with Wake-on-LAN if the model supports it over Wi-Fi; otherwise 
 | The TV can't find the server | Is the server running? Firewall (step 3)? Same network? Enter the address manually: *PC-IP:8484*. |
 | `sdb connect` fails | Developer Mode on with the correct PC IP? TV power-cycled afterwards? TV fully on (not standby)? |
 | Install error **118012** | Certificate problem. On Tizen < 7 TVs use the default `StreamBoxTizen` profile; Tizen 7+ needs the Samsung profile (6.3). |
-| Movie stalls / buffers | The PC adapts automatically. Check the Wi-Fi speed in *Impostazioni*: below 60–80 Mbps, 4K remuxes are GPU-optimized. Everything is logged in `server\data\server.log`. |
+| Movie stalls / buffers | The video is always sent in original quality. Press ▲ and pick *Leggera* (light version); pick *Originale* to go back. Check the Wi-Fi speed in *Impostazioni*. Everything is logged in `server\data\server.log`. |
 | No posters | Wait for metadata download (see the log) or put `poster.jpg` in the movie folder. |
 | Desktop doesn't start | NVIDIA GPU? Otherwise set *Encoder: CPU (x264)* in the admin panel. |
 | The TV asks for a code again | Access was revoked or server data was deleted: authorize it again (step 8). |

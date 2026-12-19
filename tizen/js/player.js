@@ -120,14 +120,13 @@ var Player = {
     Player.item = item; Player.ctx = ctx || {};
     Player.active = true;
     Player.next = null; Player.nextShown = false; Player.nextDismissed = false;
-    Player.rebuffers = []; Player.adaptCount = 0; Player.adapting = false; Player.bufStart = 0;
+    Player.rebuffers = []; Player.lightHinted = false; Player.bufStart = 0;
+    Player.quality = opts.quality === 'light' ? 'light' : 'original';
     Player.backend = HAS_AVPLAY ? new AvBackend() : new HtmlBackend();
     document.body.classList.add('playing');
     Player.buildUi();
     Player.showSpinner(true);
-    var bw = store('bw');
-    var q = '?client=' + (HAS_AVPLAY ? 'tizen' : 'browser') + (bw && bw.mbps ? '&bw=' + bw.mbps : '') + (opts.audio !== undefined ? '&audio=' + opts.audio : '');
-    Api.get('/api/play/' + item.id + q).then(function (info) {
+    Player.askPlan(opts.audio).then(function (info) {
       if (info.error) throw new Error(info.error);
       Player.info = info;
       Player.duration = info.duration || item.dur || 0;
@@ -144,6 +143,39 @@ var Player = {
       Player.openAt(start);
       Player.showBadges();
     }).catch(function (e) { toast(e.message, 4000); Player.close(); });
+  },
+
+  // chiede al PC come riprodurre il titolo, con la qualità scelta (originale o leggera)
+  askPlan: function (audio) {
+    var bw = store('bw');
+    return Api.get('/api/play/' + Player.item.id + '?client=' + (HAS_AVPLAY ? 'tizen' : 'browser') + '&quality=' + Player.quality +
+      (bw && bw.mbps ? '&bw=' + bw.mbps : '') + (audio !== undefined && audio >= 0 ? '&audio=' + audio : ''));
+  },
+  // riapre il flusso dallo stesso punto dopo un cambio di audio o di qualità
+  reopen: function (audio, msg) {
+    var item = Player.item, subs = Player.info.subs;
+    Player.showSpinner(true);
+    return Player.askPlan(audio).then(function (ni) {
+      if (ni.error) throw new Error(ni.error);
+      if (!Player.active || Player.item !== item) return;
+      var at = Player.pos;
+      ni.subs = subs;
+      Player.info = ni;
+      Player.rebuffers = []; Player.bufStart = 0; clearTimeout(Player.bufTimer);
+      Player.centerEl.classList.add('hidden');
+      Player.backend.stop();
+      Player.openAt(at);
+      Player.showBadges();
+      toast(msg);
+    });
+  },
+  // comando manuale: versione originale <-> leggera
+  setQuality: function (quality) {
+    var old = Player.quality;
+    if (quality === old) return;
+    Player.quality = quality;
+    Api.log('Qualità scelta: ' + (quality === 'light' ? 'leggera' : 'originale'));
+    Player.reopen(Player.info.audioIndex, quality === 'light' ? 'Versione leggera' : 'Versione originale').catch(function (e) { Player.quality = old; Player.showSpinner(false); toast(e.message); });
   },
 
   openAt: function (sec) {
@@ -223,7 +255,7 @@ var Player = {
         h('div', { class: 'osd-title', text: title }),
         sub ? h('div', { class: 'osd-sub', text: sub }) : null,
         h('div', { class: 'pline' }, [h('div', { class: 'pbar' }, [Player.fill, Player.knob, Player.seekEl]), Player.tEnd]),
-        h('div', { class: 'phint', text: '◀ ▶ avanti/indietro    OK pausa    ▲ audio e sottotitoli    ▼ info sul flusso    INDIETRO esci' })
+        h('div', { class: 'phint', text: '◀ ▶ avanti/indietro    OK pausa    ▲ qualità, audio e sottotitoli    ▼ info sul flusso    INDIETRO esci' })
       ])
     ]);
     Player.centerEl = h('div', { class: 'center-icon pause hidden' });
@@ -243,7 +275,7 @@ var Player = {
       var cls = /HDR|VISION|HLG/.test(b) ? ' hdr' : /ATMOS|DTS:X/.test(b) ? ' atmos' : '';
       el.appendChild(h('span', { class: 'badge-x' + cls, text: b }));
     });
-    var mode = info.mode === 'direct' ? 'Riproduzione diretta · qualità originale' : info.mode === 'remux' ? 'Video originale · audio adattato dal PC' : 'Ottimizzato dalla GPU del PC';
+    var mode = info.mode === 'direct' ? 'Riproduzione diretta · qualità originale' : info.mode === 'remux' ? 'Video originale · audio adattato dal PC' : info.quality === 'light' ? 'Versione leggera · ricodificata dal PC' : 'Video convertito dal PC';
     el.appendChild(h('span', { class: 'mode', text: mode }));
     el.classList.remove('off');
     clearTimeout(Player.badgeTimer);
@@ -363,24 +395,22 @@ var Player = {
     if (!tr || n === info.audioIndex) return;
     if (info.mode === 'direct' && tr.ok !== false && Player.backend.setAudio(n)) { info.audioIndex = n; toast('Audio: ' + langName(tr.lang)); return; }
     // Traccia non riproducibile dalla TV: il PC la converte
-    var at = Player.pos;
-    Player.backend.stop();
-    Player.showSpinner(true);
-    var bw = store('bw');
-    Api.get('/api/play/' + Player.item.id + '?client=' + (HAS_AVPLAY ? 'tizen' : 'browser') + '&audio=' + n + (bw && bw.mbps ? '&bw=' + bw.mbps : '')).then(function (ni) {
-      ni.subs = info.subs;
-      Player.info = ni;
-      Player.openAt(at);
-      Player.showBadges();
-      toast('Audio: ' + langName(tr.lang));
-    }).catch(function (e) { toast(e.message); });
+    Player.reopen(n, 'Audio: ' + langName(tr.lang)).catch(function (e) { Player.showSpinner(false); toast(e.message); });
   },
   openMenu: function () {
     var info = Player.info;
     if (!info) return;
-    var panel = h('div', { class: 'side' }, [h('h2', { text: 'Audio e sottotitoli' })]);
+    var panel = h('div', { class: 'side' }, [h('h2', { text: 'Qualità, audio e sottotitoli' })]);
     var track = h('div', { class: 'track' });
     panel.appendChild(h('div', { class: 'sy', style: 'height:900px', data: { anchor: '20' } }, [track]));
+    track.appendChild(h('h3', { text: 'Qualità video' }));
+    var light = info.lightMbps > 0;
+    [['original', 'Originale', Math.round((info.bitrate || 0) / 1000) + ' Mbps · ' + (info.quality === 'original' && info.mode === 'transcode' ? 'convertito: formato non supportato' : 'video intatto')],
+      ['light', 'Leggera', light ? info.lightMbps + ' Mbps · ricodificata dal PC' : 'il file è già leggero']].forEach(function (z) {
+      var el = h('div', { class: 'opt f' + (Player.quality === z[0] ? ' sel' : '') }, [z[1], h('small', { text: z[2] })]);
+      el.onselect = function () { if (z[0] === 'light' && !light) { toast('Il file è già leggero'); return; } Layer.close(); Player.setQuality(z[0]); };
+      track.appendChild(el);
+    });
     track.appendChild(h('h3', { text: 'Audio' }));
     info.audio.forEach(function (a) {
       var el = h('div', { class: 'opt f' + (a.n === info.audioIndex ? ' sel' : '') }, [langName(a.lang), h('small', { text: (a.label || a.codec) + (a.title ? ' · ' + a.title : '') + (a.ok === false ? ' · convertito dal PC' : '') })]);
@@ -405,8 +435,8 @@ var Player = {
     Layer.open(panel);
   },
 
-  // ----- adattamento automatico alla rete -----
-  // Se la TV si ferma a caricare durante la visione, il PC passa a un flusso più leggero dallo stesso punto.
+  // ----- rete lenta -----
+  // La qualità non cambia mai da sola: se la TV si ferma a caricare si suggerisce soltanto il comando manuale.
   onBuffering: function (b) {
     var now = Date.now();
     var settling = now - (Player.openedAt || 0) < 8000 || now - (Player.lastSeekAt || 0) < 6000;
@@ -414,7 +444,7 @@ var Player = {
       if (settling) return;
       Player.bufStart = now;
       clearTimeout(Player.bufTimer);
-      Player.bufTimer = setTimeout(function () { if (Player.buffering) Player.adapt('caricamento oltre 5 s'); }, 5000);
+      Player.bufTimer = setTimeout(function () { if (Player.buffering) Player.hintLight(); }, 5000);
     } else if (Player.bufStart) {
       clearTimeout(Player.bufTimer);
       var secs = (now - Player.bufStart) / 1000;
@@ -422,34 +452,13 @@ var Player = {
       Player.rebuffers = (Player.rebuffers || []).filter(function (t) { return now - t < 240000; });
       Player.rebuffers.push(now);
       Api.log('Buffering di ' + secs.toFixed(1) + ' s a ' + fmtTime(Player.pos) + ' (' + (Player.item.title || '') + ', modo ' + Player.info.mode + ')');
-      if (Player.rebuffers.length >= 2) Player.adapt(Player.rebuffers.length + ' interruzioni in pochi minuti');
+      if (Player.rebuffers.length >= 2) Player.hintLight();
     }
   },
-  currentMbps: function () {
-    var m = /vb=(\d+)/.exec(Player.info.url);
-    return m ? +m[1] / 1000 : (Player.info.bitrate || 0) / 1000;
-  },
-  adapt: function (why) {
-    if (Player.adapting || (Player.adaptCount || 0) >= 3) return;
-    var cur = Player.currentMbps();
-    if (!cur || cur <= 8) return;
-    var target = Math.max(8, Math.round(cur * 0.6));
-    Player.adapting = true;
-    Player.adaptCount = (Player.adaptCount || 0) + 1;
-    Player.rebuffers = [];
-    store('bw', { mbps: target * 2, t: Date.now(), adapted: true });
-    Api.log('Adattamento: ' + why + ' -> passo da ' + Math.round(cur) + ' a ' + target + ' Mbps', { bw: target * 2 });
-    toast('Rete lenta: il PC adatta il flusso a ' + target + ' Mbps', 4000);
-    var at = Player.pos, info = Player.info;
-    Api.get('/api/play/' + Player.item.id + '?client=' + (HAS_AVPLAY ? 'tizen' : 'browser') + '&audio=' + info.audioIndex + '&bw=' + (target * 2) + '&maxKbps=' + (target * 1000)).then(function (ni) {
-      Player.adapting = false;
-      if (!Player.active) return;
-      ni.subs = info.subs;
-      Player.info = ni;
-      Player.backend.stop();
-      Player.openAt(at);
-      Player.showBadges();
-    }).catch(function () { Player.adapting = false; });
+  hintLight: function () {
+    if (Player.lightHinted || Player.quality === 'light' || !(Player.info.lightMbps > 0)) return;
+    Player.lightHinted = true;
+    toast('Rete lenta: premi ▲ per passare alla versione leggera', 6000);
   },
 
   // ----- episodio successivo -----
@@ -522,7 +531,7 @@ var Player = {
     Layer.close(true);
     var ctx = Player.ctx;
     Player.teardown();
-    Player.start(next, ctx, { from: 0 });
+    Player.start(next, ctx, { from: 0, quality: Player.quality }); // la qualità scelta vale anche per gli episodi seguenti
   },
 
   onEnded: function () {
